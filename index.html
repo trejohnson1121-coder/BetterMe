@@ -1,0 +1,685 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>BetterMe</title>
+<meta name="claude:search" content="A personal vision board and to-do board in one page. Drop or upload pictures onto a free-form board, move and resize them, add sticky notes, and drag tasks between To do, Doing and Done columns. Finishing a task earns points, keeps a daily streak and sets off confetti. Like a Pinterest-style mood board combined with a Trello-style kanban. Tasks can have due days, a Challenges tab sets goals like finish 5 by Friday with a countdown, and two mini games (a focus timer and a memory match built from the board) reward finished tasks. Each picture starts in black and white and fills with color as its linked tasks are finished, and a Pick one for me button chooses the next step.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Outfit:wght@400;600;800&display=swap">
+<style>
+:root{color-scheme:light dark;
+--bg:light-dark(#ffffff,#1a1020);--ink:light-dark(#2b1838,#f6eefa);--soft:light-dark(#f4eef7,#2a1d33);
+--line:light-dark(#e3d8ea,#3b2a47);--coral:#ff5a36;--sun:#ffc93c;--plum:#2b1838;--card:light-dark(#fff,#241830)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Outfit,system-ui,sans-serif;overflow-x:clip}
+button,input,textarea{font:inherit;color:inherit}
+button{cursor:pointer;border:0;border-radius:12px;min-height:44px;padding:0 16px;font-weight:600}
+button:focus-visible,input:focus-visible,textarea:focus-visible,label.btn:focus-within{outline:3px solid var(--sun);outline-offset:2px}
+header{background:var(--coral);color:#fff;padding:20px 16px 0}
+.wrap{max-width:1240px;margin:0 auto}
+.top{display:flex;flex-wrap:wrap;gap:16px;align-items:flex-end;justify-content:space-between}
+h1{font-size:clamp(32px,6vw,48px);line-height:1.05;margin:0;font-weight:800}
+#quote{margin:6px 0 0;font-size:18px;max-width:60ch;opacity:.95}
+.stats{display:flex;gap:10px;flex-wrap:wrap}
+.stat{background:rgba(255,255,255,.16);border-radius:14px;padding:8px 14px;min-width:96px}
+.stat b{display:block;font-size:26px;line-height:1.1}
+.stat span{font-size:13px}
+.lvl{height:8px;background:rgba(255,255,255,.25);border-radius:9px;margin-top:6px;overflow:hidden}
+.lvl i{display:block;height:100%;background:var(--sun);border-radius:9px;transition:width .4s}
+nav{display:flex;gap:6px;margin-top:18px}
+nav button{background:transparent;color:#fff;border-radius:14px 14px 0 0;padding:0 22px;font-size:17px}
+nav button[aria-selected=true]{background:var(--bg);color:var(--ink)}
+main{padding:16px}
+.bar{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin-bottom:12px}
+.btn{display:inline-flex;align-items:center;justify-content:center;background:var(--plum);color:#fff;border-radius:12px;min-height:44px;padding:0 16px;font-weight:600;cursor:pointer}
+.btn.alt{background:var(--soft);color:var(--ink)}
+.btn input{position:absolute;opacity:0;width:1px;height:1px}
+.hint{font-size:14px;opacity:.75}
+/* board */
+#boardWrap{position:relative;height:72vh;min-height:420px;overflow:auto;border-radius:18px;background:var(--soft);border:2px dashed transparent}
+#boardWrap.over{border-color:var(--coral)}
+#board{position:relative;width:1600px;height:1100px;background-image:radial-gradient(var(--line) 1.5px,transparent 1.5px);background-size:28px 28px}
+.item{position:absolute;touch-action:none;user-select:none;background:var(--card);border-radius:10px;padding:8px 8px 6px;box-shadow:0 6px 18px rgba(43,24,56,.18);cursor:grab;display:flex;flex-direction:column}
+.item.drag{cursor:grabbing;box-shadow:0 16px 36px rgba(43,24,56,.3)}
+.item img{width:100%;flex:1;object-fit:cover;border-radius:6px;pointer-events:none;min-height:0}
+.item .cap{border:0;background:transparent;text-align:center;font-weight:600;padding:4px 2px 0;width:100%;font-size:15px}
+.item.note{padding:14px}
+.item.note textarea{flex:1;border:0;background:transparent;resize:none;font-size:20px;font-weight:600;line-height:1.25;color:#2b1838}
+.x{position:absolute;top:-12px;right:-12px;width:32px;height:32px;min-height:32px;padding:0;border-radius:50%;background:var(--plum);color:#fff;font-size:18px;opacity:0;transition:opacity .15s}
+.item:hover .x,.item:focus-within .x,.task:hover .x,.task:focus-within .x{opacity:1}
+@media(hover:none){.x{opacity:1}}
+.rs{position:absolute;right:-6px;bottom:-6px;width:22px;height:22px;border-radius:6px;background:var(--coral);cursor:nwse-resize;touch-action:none}
+.empty{position:absolute;inset:0;display:grid;place-items:center;text-align:center;pointer-events:none;font-size:20px;opacity:.6;padding:20px}
+/* tasks */
+#addTask{display:flex;flex-wrap:wrap;gap:10px;margin-bottom:16px}
+#addTask input[type=text]{flex:1 1 260px;min-height:48px;border:2px solid var(--line);border-radius:12px;padding:0 14px;background:var(--card);font-size:16px}
+#addTask .go{background:var(--coral);color:#fff}
+#prev{font-size:14px;align-self:center}
+.cols{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px}
+@media(max-width:760px){.cols{grid-template-columns:minmax(0,1fr)}}
+.col{background:var(--soft);border-radius:18px;padding:12px;min-height:240px;display:flex;flex-direction:column}
+.col h2{margin:2px 4px 10px;font-size:20px;display:flex;justify-content:space-between}
+.col h2 small{font-weight:400;opacity:.7}
+.col[data-col=done] h2{color:var(--coral)}
+.list{flex:1;display:flex;flex-direction:column;gap:10px;min-height:80px}
+.task{position:relative;background:var(--card);border-radius:14px;padding:10px;box-shadow:0 2px 8px rgba(43,24,56,.1);touch-action:none;user-select:none;cursor:grab}
+.task.ghost{position:fixed;z-index:50;pointer-events:none;box-shadow:0 18px 40px rgba(43,24,56,.3);transform:rotate(2deg)}
+.task.over{outline:3px dashed var(--coral)}
+.task img{pointer-events:none;-webkit-user-drag:none;display:block;width:100%;max-height:180px;object-fit:cover;border-radius:10px;margin-bottom:8px}
+.task .row{display:flex;gap:10px;align-items:flex-start}
+.task .chk{flex:none;width:30px;height:30px;min-height:30px;padding:0;border-radius:50%;border:2px solid var(--coral);background:transparent;color:#fff;font-size:16px}
+.task.done .chk{background:var(--coral)}
+.task.done .t{text-decoration:line-through;opacity:.6}
+.task .t{flex:1;padding-top:3px;overflow-wrap:anywhere}
+.ph{border:2px dashed var(--coral);border-radius:14px;background:rgba(255,90,54,.08)}
+.toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%) translateY(120px);background:var(--plum);color:#fff;padding:12px 20px;border-radius:14px;font-weight:600;transition:transform .3s;z-index:60;max-width:90vw;text-align:center}
+.toast.show{transform:translateX(-50%) translateY(0)}
+#fx{position:fixed;inset:0;pointer-events:none;z-index:70}
+footer{padding:8px 16px 28px;font-size:14px;opacity:.7}
+.item{transition:filter .8s}
+.badge{position:absolute;left:50%;bottom:-14px;transform:translateX(-50%);background:var(--plum);color:#fff;font-size:13px;font-weight:600;padding:3px 10px;border-radius:20px;white-space:nowrap}
+.item.won{outline:4px solid var(--sun);outline-offset:3px}
+.item.won .badge{background:var(--sun);color:#2b1838}
+.goal{display:block;margin:8px 0 0 40px;max-width:calc(100% - 40px);min-height:32px;border:1px solid var(--line);border-radius:10px;background:var(--soft);font-size:14px;padding:0 6px}
+#taskGoal{min-height:48px;border:2px solid var(--line);border-radius:12px;padding:0 10px;background:var(--card);font-size:16px;max-width:220px}
+.task.pick{animation:pulse 1s 3}
+@keyframes pulse{50%{box-shadow:0 0 0 6px var(--sun)}}
+.due{display:inline-block;margin:6px 0 0 40px;font-size:13px;font-weight:600;padding:2px 8px;border-radius:8px;background:var(--soft)}
+.due.today{background:var(--sun);color:#2b1838}.due.late{background:#d92d20;color:#fff}.due.beat{background:#b8f2e6;color:#2b1838}
+#taskDue,#viewChal input{min-height:48px;border:2px solid var(--line);border-radius:12px;padding:0 10px;background:var(--card);font-size:16px}
+#viewChal h2{font-size:26px;margin:8px 0 10px}
+#chalName{flex:1 1 220px}#chalTarget{width:90px}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:14px;margin-bottom:24px}
+.card{position:relative;background:var(--soft);border-radius:18px;padding:16px}
+.card h3{margin:0 0 4px;font-size:19px;overflow-wrap:anywhere}
+.big{font-size:40px;font-weight:800;line-height:1.1}
+.meter{height:12px;background:var(--line);border-radius:9px;overflow:hidden;margin:8px 0}
+.meter i{display:block;height:100%;background:var(--coral);border-radius:9px;transition:width .4s}
+.card.won{background:var(--sun);color:#2b1838}.card.won .meter i{background:#2b1838}
+.card.missed{opacity:.75}
+.card:hover .x,.card:focus-within .x{opacity:1}
+.card .bar{margin:10px 0 0}
+.left{font-weight:600}
+.card.won .left{color:#2b1838}
+.chip{background:var(--card);color:var(--ink);border:2px solid var(--line)}
+.games{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,420px),1fr));gap:14px}
+.game{background:var(--plum);color:#fff;border-radius:18px;padding:18px}
+.game h3{margin:0 0 4px;font-size:22px}.game p{margin:0 0 12px;opacity:.85}
+.game select{min-height:44px;border-radius:12px;border:0;padding:0 10px;font-size:16px;max-width:100%;color:#2b1838}
+.game .btn{background:var(--coral)}.game .btn.alt{background:rgba(255,255,255,.15);color:#fff}
+#clock{font-size:64px;font-weight:800;line-height:1;margin:8px 0;font-variant-numeric:tabular-nums}
+#sprintTask{font-weight:600;font-size:18px}
+#match{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;margin-top:12px}
+.mc{aspect-ratio:1;border-radius:12px;min-height:0;padding:4px;background:rgba(255,255,255,.15);color:#2b1838;font-size:13px;font-weight:600;background-size:cover;background-position:center;overflow:hidden;overflow-wrap:anywhere;line-height:1.15}
+.mc.hide{background:var(--coral)!important;color:transparent}
+.mc.hide::after{content:'?';color:#fff;font-size:28px}
+.mc.got{outline:3px solid var(--sun)}
+[hidden]{display:none!important}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+<header>
+ <div class="wrap">
+  <div class="top">
+   <div>
+    <h1>BetterMe</h1>
+    <p id="quote">Small steps every day add up to big change.</p>
+   </div>
+   <div class="stats">
+    <div class="stat"><b id="sToday">0</b><span>done today</span></div>
+    <div class="stat"><b id="sStreak">0</b><span>day streak</span></div>
+    <div class="stat"><b id="sLevel">1</b><span>level</span><div class="lvl"><i id="sXp" style="width:0"></i></div></div>
+   </div>
+  </div>
+  <nav role="tablist">
+   <button role="tab" id="tabBoard" aria-selected="true">Vision board</button>
+   <button role="tab" id="tabTodo" aria-selected="false">To-do</button>
+   <button role="tab" id="tabChal" aria-selected="false">Challenges</button>
+  </nav>
+ </div>
+</header>
+
+<main class="wrap">
+ <section id="viewBoard">
+  <div class="bar">
+   <label class="btn">Add pictures<input type="file" id="pickBoard" accept="image/*" multiple></label>
+   <button class="btn alt" id="addNote">Add note</button>
+   <span class="hint">Each picture starts in black and white. Link to-do steps to it, and it fills with color as you finish them.</span>
+  </div>
+  <div id="boardWrap"><div id="board"></div><div class="empty" id="boardEmpty">Drop pictures of your goals here</div></div>
+ </section>
+
+ <section id="viewTodo" hidden>
+  <form id="addTask">
+   <input type="text" id="taskText" placeholder="What will you do next?" autocomplete="off" aria-label="New task">
+   <input type="date" id="taskDue" aria-label="Due day" title="Due day (optional)">
+   <select id="taskGoal" aria-label="Goal this step is for"></select>
+   <label class="btn alt">Picture<input type="file" id="pickTask" accept="image/*"></label>
+   <span id="prev" class="hint"></span>
+   <button class="btn go" type="submit">Add task</button>
+  </form>
+  <div class="bar"><button class="btn" id="pickOne">Pick one for me</button><span class="hint">Feeling stuck? Let the board choose your next step.</span></div>
+  <div class="cols" id="cols"></div>
+  <p class="hint">Drag tasks between columns. Drop a picture onto a task to attach it. Finishing a task earns 10 points.</p>
+ </section>
+</main>
+
+<section id="viewChal" class="wrap" hidden style="padding:16px">
+  <h2>Challenges</h2>
+  <form id="addChal" class="bar">
+   <input type="text" id="chalName" placeholder="Finish 5 hooks" aria-label="Challenge" autocomplete="off">
+   <input type="number" id="chalTarget" min="1" max="999" value="5" aria-label="How many times">
+   <input type="date" id="chalDue" aria-label="Finish by">
+   <button class="btn go" type="submit" style="background:var(--coral)">Start challenge</button>
+  </form>
+  <div class="bar" id="presets"></div>
+  <div class="grid" id="chals"></div>
+
+  <h2>Mini games</h2>
+  <div class="games">
+   <div class="game">
+    <h3>Focus sprint</h3>
+    <p>Pick a task and race the clock. Finish before time runs out for +20 bonus points.</p>
+    <div id="sprintSetup" class="bar">
+     <select id="sprintPick" aria-label="Task"></select>
+     <select id="sprintMin" aria-label="Minutes"><option value="5">5 min</option><option value="15" selected>15 min</option><option value="25">25 min</option></select>
+     <button class="btn" id="sprintGo">Start</button>
+    </div>
+    <div id="sprintRun" hidden>
+     <div id="sprintTask"></div>
+     <div id="clock">15:00</div>
+     <div class="bar"><button class="btn" id="sprintDone">I finished it!</button><button class="btn alt" id="sprintStop">Stop</button></div>
+    </div>
+   </div>
+   <div class="game">
+    <h3>Vision match</h3>
+    <p>A memory game made from your own vision board. Every task you finish earns a play.</p>
+    <div class="bar"><span>Plays: <b id="tokens">0</b></span><button class="btn" id="matchGo">Play</button><span id="matchInfo"></span></div>
+    <div id="match"></div>
+   </div>
+  </div>
+ </section>
+
+<footer class="wrap">
+ <div class="bar">
+  <button class="btn alt" id="backup">Back up</button>
+  <label class="btn alt">Restore<input type="file" id="restore" accept="application/json"></label>
+  <span id="sample">The notes and tasks here are examples. Delete them and add your own.</span>
+ </div>
+ Everything is saved in this browser only.
+</footer>
+
+<div class="toast" id="toast"></div>
+<canvas id="fx"></canvas>
+
+<script>
+{
+const $ = id => document.getElementById(id);
+const KEY = 'visionboard.v1';
+const QUOTES = [
+ 'Small steps every day add up to big change.',
+ 'You do not have to be great to start. You have to start to be great.',
+ 'Done is better than perfect. Pick one thing and finish it.',
+ 'The version of you that you are picturing is built today.',
+ 'Show up for yourself the way you show up for others.',
+ 'Progress, not perfection.',
+ 'One task. Then the next. That is the whole secret.',
+ 'Your future self is watching. Make them proud.',
+ 'Discipline is choosing what you want most over what you want now.',
+ 'Get up. Do better. Repeat.'
+];
+const CHEERS = ['Nice work!','One step closer!','Keep it rolling!','You showed up today!','That is how it is done!','Crushed it!'];
+const NOTE_COLORS = ['#ffc93c','#ffb4a2','#b8f2e6','#cdb4ff','#fff3b0'];
+const COLS = [['todo','To do'],['doing','Doing'],['done','Done']];
+
+const uid = () => Math.random().toString(36).slice(2,10);
+const today = () => { const d = new Date(); return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0'); };
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+
+const parseDay = s => { const [y, m, d] = s.split('-').map(Number); return new Date(y, m - 1, d); };
+const dayStr = d => d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');
+const addDays = n => { const d = new Date(); d.setDate(d.getDate() + n); return dayStr(d); };
+const daysLeft = s => Math.round((parseDay(s) - parseDay(today())) / 864e5);
+const nice = s => parseDay(s).toLocaleDateString(undefined, {weekday:'short', month:'short', day:'numeric'});
+const dueChip = t => {
+ if (!t.due) return '';
+ if (t.col === 'done') return t.doneAt && dayStr(new Date(t.doneAt)) <= t.due ? '<span class="due beat">Beat the deadline</span>' : '';
+ const n = daysLeft(t.due);
+ return n < 0 ? `<span class="due late">${n === -1 ? 'Was due yesterday' : -n + ' days late'}</span>`
+  : n === 0 ? '<span class="due today">Due today</span>' : `<span class="due">${n === 1 ? 'Due tomorrow' : 'Due ' + nice(t.due)}</span>`;
+};
+
+const sample = () => ({
+ board:[
+  {id:'g1',type:'note',text:'Run my first 5K by spring',x:60,y:50,w:220,h:170,rot:-3,z:1,color:NOTE_COLORS[0]},
+  {id:'g2',type:'note',text:'Save $1,000',x:330,y:90,w:200,h:150,rot:2,z:2,color:NOTE_COLORS[2]},
+  {id:'g3',type:'note',text:'Read 12 books this year',x:580,y:40,w:210,h:160,rot:-1,z:3,color:NOTE_COLORS[3]}
+ ],
+ tasks:[
+  {id:uid(),text:'Lay out workout clothes tonight',col:'todo',goal:'g1'},
+  {id:uid(),text:'Walk 20 minutes',col:'todo',goal:'g1'},
+  {id:uid(),text:'Set up a savings account',col:'doing',goal:'g2'},
+  {id:uid(),text:'Pick my first book',col:'done',doneAt:null,goal:'g3'}
+ ],
+ xp:0, days:{}, sample:true
+});
+
+let S;
+try { S = JSON.parse(localStorage.getItem(KEY)) || sample(); } catch { S = sample(); }
+S.board ||= []; S.tasks ||= []; S.days ||= {}; S.xp ||= 0; S.challenges ||= []; S.tokens ||= 0;
+
+let saveFail = false;
+const save = () => {
+ try { localStorage.setItem(KEY, JSON.stringify(S)); saveFail = false; }
+ catch { if (!saveFail) toast('Storage is full. Remove a few pictures to keep saving.'); saveFail = true; }
+};
+
+/* ---------- images: shrink before saving ---------- */
+const readImage = file => new Promise((res, rej) => {
+ const url = URL.createObjectURL(file), im = new Image();
+ im.onload = () => {
+  const max = 900, k = Math.min(1, max / Math.max(im.width, im.height));
+  const c = document.createElement('canvas');
+  c.width = Math.round(im.width * k); c.height = Math.round(im.height * k);
+  const g = c.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0,0,c.width,c.height);
+  g.drawImage(im, 0, 0, c.width, c.height); URL.revokeObjectURL(url);
+  res({src: c.toDataURL('image/jpeg', .8), ratio: c.height / c.width});
+ };
+ im.onerror = () => { URL.revokeObjectURL(url); rej(); };
+ im.src = url;
+});
+const images = list => [...(list || [])].filter(f => f.type.startsWith('image/'));
+
+/* ---------- header ---------- */
+const dayIdx = Math.floor(Date.now() / 864e5);
+$('quote').textContent = QUOTES[dayIdx % QUOTES.length];
+
+const streak = () => {
+ let n = 0; const d = new Date();
+ if (!S.days[today()]) d.setDate(d.getDate() - 1);
+ for (;;) {
+  const k = d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');
+  if (!S.days[k]) return n; n++; d.setDate(d.getDate() - 1);
+ }
+};
+const stats = () => {
+ renderBoard();
+ $('sToday').textContent = S.days[today()] || 0;
+ $('sStreak').textContent = streak();
+ $('sLevel').textContent = Math.floor(S.xp / 100) + 1;
+ $('sXp').style.width = (S.xp % 100) + '%';
+ $('sample').hidden = !S.sample;
+};
+
+/* ---------- tabs ---------- */
+const TABS = {board:['tabBoard','viewBoard'], todo:['tabTodo','viewTodo'], chal:['tabChal','viewChal']};
+const show = which => {
+ for (const [k, [t, v]] of Object.entries(TABS)) { $(t).setAttribute('aria-selected', k === which); $(v).hidden = k !== which; }
+ if (which === 'chal') renderChal();
+ try { localStorage.setItem(KEY + '.tab', which); } catch {}
+};
+$('tabChal').onclick = () => show('chal');
+$('tabBoard').onclick = () => show('board');
+$('tabTodo').onclick = () => show('todo');
+
+/* ---------- vision board ---------- */
+const board = $('board'), wrap = $('boardWrap');
+const topZ = () => Math.max(0, ...S.board.map(i => i.z || 0)) + 1;
+
+const goalName = i => (i.text || '').trim() || (i.type === 'img' ? 'Picture ' + (S.board.filter(b => b.type === 'img').indexOf(i) + 1) : 'Note');
+const progress = id => { const l = S.tasks.filter(t => t.goal === id); return {n: l.length, d: l.filter(t => t.col === 'done').length}; };
+const renderBoard = () => {
+ board.innerHTML = S.board.map(i => { const p = progress(i.id), k = p.n ? p.d / p.n : 0, won = p.n && p.d === p.n; return `
+  <div class="item ${i.type} ${won ? 'won' : ''}" data-id="${i.id}" style="left:${i.x}px;top:${i.y}px;width:${i.w}px;height:${i.h}px;z-index:${i.z};transform:rotate(${i.rot}deg);filter:grayscale(${1 - k}) ${k < 1 ? 'brightness(.97)' : ''};${i.type==='note'?'background:'+esc(i.color):''}">
+   <span class="badge">${won ? 'Achieved' : p.n ? p.d + ' of ' + p.n + (p.n === 1 ? ' step' : ' steps') : 'No steps yet'}</span>
+   ${i.type === 'img'
+     ? `<img src="${esc(i.src)}" alt=""><input class="cap" value="${esc(i.text)}" placeholder="Add a caption" aria-label="Caption">`
+     : `<textarea aria-label="Note">${esc(i.text)}</textarea>`}
+   <button class="x" aria-label="Remove">×</button><div class="rs" aria-hidden="true"></div>
+  </div>`; }).join('');
+ $('boardEmpty').hidden = S.board.length > 0;
+ goalOptions();
+};
+const goalOptions = () => {
+ const sel = $('taskGoal'), v = sel.value;
+ sel.innerHTML = '<option value="">No goal</option>' + S.board.map(i => `<option value="${i.id}">${esc(goalName(i).slice(0, 40))}</option>`).join('');
+ sel.value = S.board.some(i => i.id === v) ? v : '';
+};
+
+const addPictures = async (files, x, y) => {
+ for (const f of images(files)) {
+  try {
+   const {src, ratio} = await readImage(f);
+   const w = 240;
+   S.board.push({id:uid(), type:'img', src, text:'', x:Math.max(0,x), y:Math.max(0,y), w, h:Math.round(w*ratio)+44, rot:Math.round(Math.random()*8-4), z:topZ()});
+   x += 30; y += 30;
+  } catch { toast('That picture could not be opened.'); }
+ }
+ S.sample = false; save(); renderBoard(); stats();
+};
+const visiblePoint = () => ({x: wrap.scrollLeft + 40 + Math.random()*60, y: wrap.scrollTop + 40 + Math.random()*60});
+
+$('pickBoard').onchange = e => { const p = visiblePoint(); addPictures(e.target.files, p.x, p.y); e.target.value = ''; };
+$('addNote').onclick = () => {
+ const p = visiblePoint();
+ S.board.push({id:uid(), type:'note', text:'', x:p.x, y:p.y, w:210, h:160, rot:Math.round(Math.random()*6-3), z:topZ(), color:NOTE_COLORS[S.board.length % NOTE_COLORS.length]});
+ S.sample = false; save(); renderBoard(); stats();
+ board.lastElementChild.querySelector('textarea').focus();
+};
+
+['dragenter','dragover'].forEach(t => wrap.addEventListener(t, e => { e.preventDefault(); wrap.classList.add('over'); }));
+wrap.addEventListener('dragleave', e => { if (!wrap.contains(e.relatedTarget)) wrap.classList.remove('over'); });
+wrap.addEventListener('drop', e => {
+ e.preventDefault(); wrap.classList.remove('over');
+ const r = board.getBoundingClientRect();
+ addPictures(e.dataTransfer.files, e.clientX - r.left - 120, e.clientY - r.top - 80);
+});
+
+board.addEventListener('input', e => {
+ const el = e.target.closest('.item'); if (!el) return;
+ const it = S.board.find(i => i.id === el.dataset.id);
+ it.text = e.target.value; save(); goalOptions();
+});
+board.addEventListener('click', e => {
+ if (!e.target.matches('.x')) return;
+ const id = e.target.closest('.item').dataset.id;
+ S.board = S.board.filter(i => i.id !== id); S.tasks.forEach(t => { if (t.goal === id) t.goal = null; }); save(); renderBoard(); renderTasks();
+});
+board.addEventListener('pointerdown', e => {
+ const el = e.target.closest('.item');
+ if (!el || e.target.matches('.x')) return;
+ const it = S.board.find(i => i.id === el.dataset.id);
+ const resizing = e.target.matches('.rs');
+ const typing = e.target.matches('input,textarea');
+ it.z = topZ(); el.style.zIndex = it.z;
+ if (typing) return;
+ e.preventDefault();
+ const sx = e.clientX, sy = e.clientY, o = {x:it.x, y:it.y, w:it.w, h:it.h};
+ el.setPointerCapture(e.pointerId); el.classList.add('drag');
+ const move = ev => {
+  const dx = ev.clientX - sx, dy = ev.clientY - sy;
+  if (resizing) {
+   it.w = Math.max(120, o.w + dx); it.h = Math.max(90, o.h + dy);
+   el.style.width = it.w + 'px'; el.style.height = it.h + 'px';
+  } else {
+   it.x = Math.min(1600 - 60, Math.max(0, o.x + dx)); it.y = Math.min(1100 - 60, Math.max(0, o.y + dy));
+   el.style.left = it.x + 'px'; el.style.top = it.y + 'px';
+  }
+ };
+ const up = () => { el.classList.remove('drag'); el.removeEventListener('pointermove', move); el.removeEventListener('pointerup', up); el.removeEventListener('pointercancel', up); save(); };
+ el.addEventListener('pointermove', move); el.addEventListener('pointerup', up); el.addEventListener('pointercancel', up);
+});
+
+/* ---------- to-do board ---------- */
+const cols = $('cols');
+let pending = null;
+
+const renderTasks = () => {
+ cols.innerHTML = COLS.map(([k, name]) => {
+  const list = S.tasks.filter(t => t.col === k);
+  return `<div class="col" data-col="${k}"><h2>${name} <small>${list.length}</small></h2><div class="list">${list.map(t => `
+   <div class="task ${k === 'done' ? 'done' : ''}" data-id="${t.id}">
+    ${t.img ? `<img src="${esc(t.img)}" alt="">` : ''}
+    <div class="row"><button class="chk" aria-label="${k === 'done' ? 'Mark not done' : 'Mark done'}">${k === 'done' ? '✓' : ''}</button><span class="t">${esc(t.text)}</span></div>
+    ${dueChip(t)}
+    ${S.board.length ? `<select class="goal" aria-label="Goal"><option value="">No goal</option>${S.board.map(i => `<option value="${i.id}" ${t.goal === i.id ? 'selected' : ''}>${esc(goalName(i).slice(0, 40))}</option>`).join('')}</select>` : ''}
+    <button class="x" aria-label="Delete task">×</button>
+   </div>`).join('')}</div></div>`;
+ }).join('');
+};
+
+const complete = (t, el) => {
+ t.col = 'done'; t.doneAt = Date.now();
+ S.xp += 10; S.days[today()] = (S.days[today()] || 0) + 1;
+ const r = (el || cols).getBoundingClientRect();
+ confetti(r.left + r.width / 2, r.top + r.height / 2);
+ const lvl = Math.floor(S.xp / 100) + 1, prev = Math.floor((S.xp - 10) / 100) + 1;
+ const gi = S.board.find(i => i.id === t.goal), gp = gi && progress(gi.id);
+ if (gp && gp.d === gp.n) { S.xp += 40; confetti(innerWidth / 2, innerHeight / 3); confetti(innerWidth / 4, innerHeight / 2); confetti(innerWidth * .75, innerHeight / 2); toast(`Goal achieved: ${goalName(gi)}! +50`); }
+ else if (gp) toast(`${goalName(gi)} is ${Math.round(gp.d / gp.n * 100)}% in color. +10`);
+ else if (t.due && today() <= t.due) { S.xp += 5; toast('Beat the deadline! +15'); }
+ else toast(lvl > prev ? `Level up! You are now level ${lvl}.` : CHEERS[Math.floor(Math.random() * CHEERS.length)] + ' +10');
+ S.tokens = (S.tokens || 0) + 1;
+};
+const uncomplete = t => {
+ t.col = 'todo';
+ if (t.doneAt && new Date(t.doneAt).toDateString() === new Date().toDateString()) {
+  S.xp = Math.max(0, S.xp - 10); S.days[today()] = Math.max(0, (S.days[today()] || 1) - 1);
+  if (!S.days[today()]) delete S.days[today()];
+ }
+ t.doneAt = null;
+};
+
+$('pickTask').onchange = async e => {
+ const f = images(e.target.files)[0]; e.target.value = '';
+ if (!f) return;
+ try { pending = (await readImage(f)).src; $('prev').textContent = 'Picture added'; } catch { toast('That picture could not be opened.'); }
+};
+$('addTask').onsubmit = e => {
+ e.preventDefault();
+ const text = $('taskText').value.trim();
+ if (!text && !pending) { $('taskText').focus(); return; }
+ S.tasks.unshift({id:uid(), text, img:pending, col:'todo', goal: $('taskGoal').value || null, due: $('taskDue').value || null});
+ $('taskDue').value = '';
+ pending = null; $('prev').textContent = ''; $('taskText').value = '';
+ S.sample = false; save(); renderTasks(); stats();
+};
+
+cols.addEventListener('click', e => {
+ const el = e.target.closest('.task'); if (!el) return;
+ const t = S.tasks.find(x => x.id === el.dataset.id);
+ if (e.target.matches('.x')) { S.tasks = S.tasks.filter(x => x !== t); }
+ else if (e.target.closest('.chk')) { t.col === 'done' ? uncomplete(t) : complete(t, el); }
+ else return;
+ save(); renderTasks(); stats();
+});
+
+/* drop a picture file onto a task */
+cols.addEventListener('dragover', e => { const el = e.target.closest('.task'); if (el) { e.preventDefault(); el.classList.add('over'); } });
+cols.addEventListener('dragleave', e => { const el = e.target.closest('.task'); if (el && !el.contains(e.relatedTarget)) el.classList.remove('over'); });
+cols.addEventListener('drop', async e => {
+ const el = e.target.closest('.task'); if (!el) return;
+ e.preventDefault(); el.classList.remove('over');
+ const f = images(e.dataTransfer.files)[0]; if (!f) return;
+ try { S.tasks.find(x => x.id === el.dataset.id).img = (await readImage(f)).src; save(); renderTasks(); } catch { toast('That picture could not be opened.'); }
+});
+
+/* drag tasks between columns (mouse and touch) */
+cols.addEventListener('pointerdown', e => {
+ const el = e.target.closest('.task');
+ if (!el || e.target.closest('button,select') || e.button > 0) return;
+ const sx = e.clientX, sy = e.clientY, r = el.getBoundingClientRect();
+ let ghost = null, ph = null;
+ const move = ev => {
+  if (!ghost) {
+   if (Math.hypot(ev.clientX - sx, ev.clientY - sy) < 6) return;
+   ph = document.createElement('div'); ph.className = 'ph'; ph.style.height = r.height + 'px';
+   el.after(ph); el.hidden = true;
+   ghost = el.cloneNode(true); ghost.hidden = false; ghost.classList.add('ghost'); ghost.style.width = r.width + 'px';
+   document.body.append(ghost);
+  }
+  ghost.style.left = (ev.clientX - (sx - r.left)) + 'px'; ghost.style.top = (ev.clientY - (sy - r.top)) + 'px';
+  const list = document.elementFromPoint(ev.clientX, ev.clientY)?.closest('.col')?.querySelector('.list');
+  if (!list) return;
+  const after = [...list.querySelectorAll('.task:not([hidden])')].find(c => { const b = c.getBoundingClientRect(); return ev.clientY < b.top + b.height / 2; });
+  after ? list.insertBefore(ph, after) : list.append(ph);
+ };
+ const up = () => {
+  removeEventListener('pointermove', move); removeEventListener('pointerup', up); removeEventListener('pointercancel', up);
+  if (!ghost) return;
+  const col = ph.closest('.col').dataset.col;
+  const before = ph.nextElementSibling?.matches('.task') ? ph.nextElementSibling.dataset.id : null;
+  const t = S.tasks.find(x => x.id === el.dataset.id);
+  const was = t.col;
+  S.tasks = S.tasks.filter(x => x !== t);
+  const i = before ? S.tasks.findIndex(x => x.id === before) : -1;
+  i < 0 ? S.tasks.push(t) : S.tasks.splice(i, 0, t);
+  const pr = ph.getBoundingClientRect();
+  ghost.remove(); ph.remove();
+  if (col === 'done' && was !== 'done') complete(t, {getBoundingClientRect: () => pr});
+  else if (col !== 'done' && was === 'done') { uncomplete(t); t.col = col; }
+  else t.col = col;
+  save(); renderTasks(); stats();
+ };
+ addEventListener('pointermove', move); addEventListener('pointerup', up); addEventListener('pointercancel', up);
+});
+
+cols.addEventListener('change', e => {
+ if (!e.target.matches('.goal')) return;
+ S.tasks.find(x => x.id === e.target.closest('.task').dataset.id).goal = e.target.value || null;
+ save(); stats();
+});
+$('pickOne').onclick = () => {
+ const open = S.tasks.filter(t => t.col !== 'done');
+ if (!open.length) { toast('Everything is done. Add a new step!'); return; }
+ const t = open[Math.floor(Math.random() * open.length)];
+ const el = cols.querySelector(`[data-id="${t.id}"]`);
+ el.scrollIntoView({block: 'center', behavior: 'smooth'});
+ el.classList.remove('pick'); void el.offsetWidth; el.classList.add('pick');
+ toast('Start with this: ' + (t.text || 'this one') + '. You have got it.');
+};
+
+/* ---------- challenges ---------- */
+const PRESETS = [['Finish 5 hooks this week', 5, 7], ['Do 3 tasks by tomorrow', 3, 1], ['Work out 10 times this month', 10, 30], ['Read 7 days in a row', 7, 7]];
+$('presets').innerHTML = '<span class="hint">Ideas:</span>' + PRESETS.map((p, i) => `<button class="btn chip" type="button" data-p="${i}">${esc(p[0])}</button>`).join('');
+$('presets').onclick = e => { const b = e.target.closest('[data-p]'); if (!b) return; const [n, c, d] = PRESETS[b.dataset.p]; $('chalName').value = n; $('chalTarget').value = c; $('chalDue').value = addDays(d); $('chalName').focus(); };
+$('chalDue').value = addDays(7);
+$('addChal').onsubmit = e => {
+ e.preventDefault();
+ const name = $('chalName').value.trim(), target = Math.max(1, parseInt($('chalTarget').value) || 1), due = $('chalDue').value || addDays(7);
+ if (!name) { $('chalName').focus(); return; }
+ if (due < today()) { toast('Pick a finish day that is today or later.'); return; }
+ S.challenges.unshift({id:uid(), name, target, count:0, due, len: Math.max(1, daysLeft(due))});
+ $('chalName').value = ''; S.sample = false; save(); renderChal(); toast('Challenge on. You have got this!');
+};
+const renderChal = () => {
+ $('chals').innerHTML = S.challenges.length ? S.challenges.map(c => {
+  const won = c.count >= c.target, n = daysLeft(c.due), missed = !won && n < 0;
+  const left = won ? 'Challenge won!' : missed ? 'Time ran out' : n === 0 ? 'Last day, go!' : n === 1 ? '1 day left' : n + ' days left';
+  return `<div class="card ${won ? 'won' : missed ? 'missed' : ''}" data-id="${c.id}">
+   <h3>${esc(c.name)}</h3><div class="left">${left} · by ${nice(c.due)}</div>
+   <div class="big">${c.count} / ${c.target}</div><div class="meter"><i style="width:${Math.min(100, c.count / c.target * 100)}%"></i></div>
+   <div class="bar">${missed ? '<button class="btn" data-a="retry">Try again</button>' : won ? '' : '<button class="btn" data-a="plus">+1 done</button>'}${c.count && !won ? '<button class="btn alt" data-a="minus" aria-label="Undo one">−1</button>' : ''}</div>
+   <button class="x" data-a="del" aria-label="Delete challenge">×</button></div>`;
+ }).join('') : '<p class="hint">No challenges yet. Start one above, or tap an idea.</p>';
+ $('tokens').textContent = S.tokens || 0;
+ const open = S.tasks.filter(t => t.col !== 'done');
+ $('sprintPick').innerHTML = open.length ? open.map(t => `<option value="${t.id}">${esc((t.text || 'Task').slice(0, 40))}</option>`).join('') : '<option value="">Add a task first</option>';
+};
+$('chals').onclick = e => {
+ const b = e.target.closest('[data-a]'); if (!b) return;
+ const c = S.challenges.find(x => x.id === b.closest('.card').dataset.id);
+ if (b.dataset.a === 'del') S.challenges = S.challenges.filter(x => x !== c);
+ if (b.dataset.a === 'minus') c.count = Math.max(0, c.count - 1);
+ if (b.dataset.a === 'retry') { c.count = 0; c.due = addDays(c.len || 7); toast('New round. This time you take it.'); }
+ if (b.dataset.a === 'plus') {
+  c.count++; S.xp += 5;
+  const r = b.getBoundingClientRect(); confetti(r.left + r.width / 2, r.top);
+  if (c.count >= c.target) { S.xp += 100; confetti(innerWidth / 2, innerHeight / 3); confetti(innerWidth / 4, innerHeight / 2); confetti(innerWidth * .75, innerHeight / 2); toast(`Challenge won: ${c.name}! +100`); }
+  else toast(`${c.target - c.count} to go! +5`);
+ }
+ save(); renderChal(); stats();
+};
+
+/* ---------- focus sprint ---------- */
+let sprint = null;
+const fmt = ms => { const t = Math.max(0, Math.ceil(ms / 1000)); return String(Math.floor(t / 60)).padStart(2, '0') + ':' + String(t % 60).padStart(2, '0'); };
+const tickSprint = () => {
+ const ms = sprint.end - Date.now();
+ $('clock').textContent = ms > 0 ? fmt(ms) : 'Time!';
+ if (ms <= 0 && !sprint.over) { sprint.over = true; toast('Time is up. Did you finish? Tap the button if you did.'); }
+};
+$('sprintGo').onclick = () => {
+ const t = S.tasks.find(x => x.id === $('sprintPick').value); if (!t) { toast('Add a task in To-do first.'); return; }
+ sprint = {id: t.id, end: Date.now() + $('sprintMin').value * 60000, over: false};
+ $('sprintTask').textContent = t.text || 'Your task';
+ $('sprintSetup').hidden = true; $('sprintRun').hidden = false;
+ tickSprint(); sprint.iv = setInterval(tickSprint, 250);
+};
+const endSprint = () => { clearInterval(sprint.iv); sprint = null; $('sprintSetup').hidden = false; $('sprintRun').hidden = true; renderChal(); };
+$('sprintStop').onclick = endSprint;
+$('sprintDone').onclick = () => {
+ const t = S.tasks.find(x => x.id === sprint.id), early = !sprint.over;
+ if (t && t.col !== 'done') complete(t, $('sprintDone'));
+ if (early) { S.xp += 20; setTimeout(() => toast('Beat the clock! +20 bonus'), 1200); }
+ save(); renderTasks(); stats(); endSprint();
+};
+
+/* ---------- vision match ---------- */
+const WORDS = ['Focus', 'Grind', 'Rise', 'Believe', 'Win', 'Grow'];
+let mt = null;
+$('matchGo').onclick = () => {
+ if (!S.tokens) { toast('Finish a task to earn a play.'); return; }
+ S.tokens--; save();
+ const src = S.board.slice().sort(() => Math.random() - .5).slice(0, 6).map(i => ({k: i.id, img: i.type === 'img' ? i.src : null, txt: i.type === 'img' ? '' : (i.text || 'Goal').slice(0, 40), bg: i.color || '#fff'}));
+ for (const w of WORDS) { if (src.length >= 6) break; src.push({k: w, txt: w, bg: '#ffc93c'}); }
+ const deck = [...src, ...src].sort(() => Math.random() - .5);
+ mt = {deck, open: [], got: 0, moves: 0, lock: false};
+ $('match').innerHTML = deck.map((c, i) => `<button class="mc hide" data-i="${i}" aria-label="Card ${i + 1}" style="${c.img ? `background-image:url('${esc(c.img)}')` : 'background:' + esc(c.bg)}"><span>${esc(c.txt)}</span></button>`).join('');
+ $('matchInfo').textContent = 'Find the pairs!'; $('tokens').textContent = S.tokens;
+};
+$('match').onclick = e => {
+ const b = e.target.closest('.mc'); if (!b || !mt || mt.lock || !b.classList.contains('hide')) return;
+ b.classList.remove('hide'); mt.open.push(b);
+ if (mt.open.length < 2) return;
+ mt.moves++;
+ const [a, c] = mt.open; mt.open = [];
+ if (mt.deck[a.dataset.i].k === mt.deck[c.dataset.i].k) {
+  a.classList.add('got'); c.classList.add('got'); mt.got++;
+  if (mt.got === mt.deck.length / 2) {
+   const pts = Math.max(5, 30 - (mt.moves - mt.got) * 2); S.xp += pts; save(); stats();
+   confetti(innerWidth / 2, innerHeight / 2); $('matchInfo').textContent = `Done in ${mt.moves} moves! +${pts}`; mt = null;
+  }
+ } else { mt.lock = true; setTimeout(() => { a.classList.add('hide'); c.classList.add('hide'); if (mt) mt.lock = false; }, 800); }
+};
+
+/* ---------- backup / restore ---------- */
+$('backup').onclick = () => {
+ const a = document.createElement('a');
+ a.href = URL.createObjectURL(new Blob([JSON.stringify(S)], {type:'application/json'}));
+ a.download = 'vision-board-backup-' + today() + '.json'; a.click();
+ setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+};
+$('restore').onchange = async e => {
+ const f = e.target.files[0]; e.target.value = ''; if (!f) return;
+ try { const d = JSON.parse(await f.text()); if (!Array.isArray(d.board) || !Array.isArray(d.tasks)) throw 0; S = d; S.days ||= {}; S.xp ||= 0; S.challenges ||= []; S.tokens ||= 0; save(); all(); toast('Board restored.'); }
+ catch { toast('That file is not a vision board backup.'); }
+};
+
+/* ---------- toast + confetti ---------- */
+let tt;
+function toast(msg) { const t = $('toast'); t.textContent = msg; t.classList.add('show'); clearTimeout(tt); tt = setTimeout(() => t.classList.remove('show'), 2400); }
+
+const fx = $('fx'), g = fx.getContext('2d');
+let parts = [], raf = 0;
+function confetti(x, y) {
+ if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+ fx.width = innerWidth; fx.height = innerHeight;
+ const colors = ['#ff5a36','#ffc93c','#2b1838','#b8f2e6','#cdb4ff'];
+ for (let i = 0; i < 90; i++) {
+  const a = Math.random() * Math.PI * 2, v = 4 + Math.random() * 8;
+  parts.push({x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v - 5, r: Math.random() * 6.28, s: 5 + Math.random() * 6, c: colors[i % colors.length], life: 70 + Math.random() * 30});
+ }
+ if (!raf) raf = requestAnimationFrame(tick);
+}
+function tick() {
+ g.clearRect(0, 0, fx.width, fx.height);
+ parts = parts.filter(p => p.life-- > 0);
+ for (const p of parts) {
+  p.vy += .3; p.vx *= .98; p.x += p.vx; p.y += p.vy; p.r += .2;
+  g.save(); g.translate(p.x, p.y); g.rotate(p.r); g.fillStyle = p.c; g.fillRect(-p.s / 2, -p.s / 4, p.s, p.s / 2); g.restore();
+ }
+ raf = parts.length ? requestAnimationFrame(tick) : (g.clearRect(0, 0, fx.width, fx.height), 0);
+}
+
+/* ---------- start ---------- */
+function all() { renderBoard(); renderTasks(); stats(); renderChal(); }
+all();
+try { const tb = localStorage.getItem(KEY + '.tab'); if (TABS[tb]) show(tb); } catch {}
+}
+</script>
+</body>
+</html>
